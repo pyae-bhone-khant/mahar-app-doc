@@ -204,8 +204,7 @@ export const docs: DocArticle[] = [
     sections: [
       { id: "provider", title: "Who provides the service", body: ["The Terms of Use were last updated on May 23, 2018 and are provided by ABC Content Solutions Company Limited."] },
       { id: "content", title: "Digital content", body: ["The terms cover two kinds of content: Rental Digital Content (paid, time-limited) and Free Promotional Digital Content. Each has its own viewing period and device rules."] },
-      { id: "restrictions", title: "Good to know", body: ["Content availability varies by location, and the terms say you may not obscure your geographic location.", "Playback quality depends on your device and internet speed; the service may lower resolution to avoid interruptions.", "Downloaded content may be removed automatically after its viewing period ends."] },
-      { id: "contact", title: "Questions", body: ["For anything about the terms, email info@mahar.app."] },
+      { id: "restrictions", title: "Good to know and questions", body: ["Content availability varies by location, and the terms say you may not obscure your geographic location.", "Playback quality depends on your device and internet speed; the service may lower resolution to avoid interruptions.", "Downloaded content may be removed automatically after its viewing period ends.", "For anything about the terms, email info@mahar.app."] },
     ],
     related: ["privacy", "contact-support"],
   },

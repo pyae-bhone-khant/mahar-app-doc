@@ -4,32 +4,33 @@ Generated: 2026-12-23 · Endpoint: `GET /api/presentation`
 
 ## Structure (29 slides, 16:9 LAYOUT_WIDE 13.333″ × 7.5″)
 
-1. Cover (navy) · 2. Contents (two-column category groups) · 5 navy section dividers · article slides · closing slide.
+Cover (navy) · Contents · 5 navy section dividers · overview / step / screenshot / FAQ / info-card / summary slides · closing (navy).
 
-Slide inventory: overview slides, numbered step slides (Android / iPhone-iPad / Android TV install, catalog browsing), screenshot feature slides (release grid, series detail, playback, playlist, listen buttons, Live TV page), FAQ card slides ×2, support info cards, privacy/terms summaries, closing.
+## Visual redesign in this pass
 
-## Overflow fixes applied
+- **Consistent design system**: every content slide uses one header — 0.09″ primary top rule, letter-spaced primary kicker, 27pt navy title, muted subtitle — plus a hairline footer rule with guide name + slide number. Margins unified at 0.7″.
+- **Navy reserved for brand moments**: cover, 5 dividers, closing. All content slides are white/light with primary accents only.
+- **Step slides rebuilt**: plain "1." text replaced by navy numbered badge circles + text rows; the Android TV step slide now embeds the Android TV download screenshot (previously text-only, lowest-density slide).
+- **Image cards refined**: white rounded cards with border and contained screenshots — no gray letterbox bars, captions centered beneath.
+- **Contents slide**: category groups now have primary square markers and numbered article lists.
+- **Info cards**: phone numbers render on separate lines instead of awkward mid-number wrapping.
+- **Burmese stripped safely**: Live TV bullets rewritten in English (Burmese glyphs aren't in Aptos and were being dropped mid-sentence, leaving dangling text like "shows today's programs").
 
-- **Contents slide overflow (real bug):** the old 5-card grid computed `y = 1.75 + row*2.55` with `h=2.35` — the third card in column 1 ended at y≈9.2″, far below the 7.5″ slide bottom. Replaced with a computed two-column grouped list (`assertBox`-verified).
-- **Bounds guard:** `assertBox(x, y, w, h, label)` now validates every framed element (image frames, contents rows) against slide bounds at generation time — generation throws rather than emit an out-of-bounds slide.
-- **Text boxes:** all text containers kept inside the safe area (x 0.7–12.6, y ≤ 7.0); longest content (5 overview bullets @13 pt, 4-step lists @15 pt, FAQ answers @12.5 pt) verified to fit their boxes.
-- **Images:** `sizing: { type: "contain" }` inside padded rounded frames — aspect ratio preserved, never stretched or cropped; only `isUsableImage()`-validated local files embedded (13 slides).
+## Overflow / bounds verification
+
+Method: `libreoffice --convert-to pdf` → `pdftoppm` render of all 29 slides + `pdftotext -bbox` coordinate audit + PIL ink analysis.
+
+- Slide count: **29**; embedded media: **15 files** (13 screenshots across slides + reused images).
+- Out-of-bounds text/shapes: **none** — max text xMax 924 pt < 960 pt, max yMax 522 pt < 540 pt.
+- Ink coverage: **every slide ≥1%** (previously slides 2, 5, 9, 22, 24–28 were at 0.2–0.4% — the sparsest now carry screenshots or denser card layouts).
+- Aspect ratios: all images use `contain` sizing inside padded frames — verified in rendered output.
+- `assertBox` guard still validates framed elements at generation time.
 
 ## Video handling
 
-All 3 video slides **removed** — local MP4s have no publicly accessible URL and pptxgenjs cannot embed a playable local file correctly. Per spec, no fake video cards remain. (The videos still play on the website where they are actually served.)
-
-## Inspection results
-
-Method: `libreoffice --convert-to pdf` → `pdftoppm` render of all 29 slides + PIL ink analysis + `pdftotext -bbox` coordinate audit.
-
-- Slide count: **29** (was 32 with video cards).
-- Out-of-bounds text/shapes: **none** — max text xMax 922 pt < 960 pt page width; max yMax 527 pt < 540 pt page height on every slide.
-- Low-ink slides are intentional text-only layouts (contents, step slides, FAQ, legal summaries) — verified they contain complete content (e.g., slide 9 shows all 4 Android TV steps).
-- Navy slides (cover/dividers/closing) read as full-bleed by design.
-- Images: 13 `ppt/media` files embedded; contain-fit verified in slide XML.
+No video slides — local MP4s have no publicly accessible URL; per spec nothing fake is shown. Videos remain playable on the website.
 
 ## Remaining limitations
 
-- Font is Aptos (Office default); Burmese glyphs in slide text may fall back per viewer font — worth a visual check in PowerPoint/Keynote.
-- No clickable links to mahar.app pages were embedded (spec didn't require; could add `slide.addNotes`/hyperlinks later).
+- Font is Aptos; non-Office viewers fall back per system fonts.
+- No hyperlinks to mahar.app pages embedded.

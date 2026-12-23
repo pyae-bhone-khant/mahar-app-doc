@@ -39,16 +39,6 @@ function clean(text: string): string {
     .trim();
 }
 
-function countScreenshots(): number {
-  let count = 0;
-  for (const items of Object.values(mediaManifest)) {
-    for (const item of items) {
-      if (item.kind === "screenshot" && isUsableImage(getMediaStatus(item.path))) count += 1;
-    }
-  }
-  return count;
-}
-
 export async function GET() {
   await connection();
 
@@ -99,27 +89,7 @@ export async function GET() {
     doc.y += options?.gap ?? 5;
   };
 
-  /* ---------- Cover ---------- */
-
-  doc.rect(0, 0, PAGE_WIDTH, PAGE_HEIGHT).fill("#ffffff");
-  doc.rect(0, 0, PAGE_WIDTH, 190).fill(COLOR.navy);
-  doc.rect(0, 190, PAGE_WIDTH, 5).fill(COLOR.primary);
-  doc.rect(0, 195, PAGE_WIDTH, 3).fill(COLOR.accent);
-
-  doc.fillColor("#ffffff").font("Helvetica-Bold").fontSize(12).text("MAHAR DOCUMENTATION", MARGIN_X, 250, { characterSpacing: 3 });
-  doc.fontSize(34).text("Mahar Complete User Guide", MARGIN_X, 285, { width: CONTENT_WIDTH });
-  doc.font("Helvetica").fontSize(13).fillColor("#cbd5e1")
-    .text("A complete illustrated guide to exploring and using Mahar at www.mahar.app", MARGIN_X, doc.y + 10, { width: CONTENT_WIDTH - 60 });
-
-  doc.fontSize(10.5).fillColor("#94a3b8").text(
-    `${docs.length} guides  ·  ${countScreenshots()} screenshots`,
-    MARGIN_X, PAGE_HEIGHT - 150,
-  );
-  doc.text(`Generated ${new Date().toISOString().slice(0, 10)}`, MARGIN_X, PAGE_HEIGHT - 132);
-  doc.font("Helvetica-Bold").fontSize(10).fillColor(COLOR.primary)
-    .text("Movies  ·  Music  ·  Live TV  ·  Support", MARGIN_X, PAGE_HEIGHT - 90, { characterSpacing: 1 });
-
-  /* ---------- Table of contents ---------- */
+  /* ---------- Table of contents — page 1 of the document ---------- */
 
   type TocRow = { page: number; y: number; dest: string };
   const tocRows: TocRow[] = [];
@@ -129,7 +99,14 @@ export async function GET() {
     destPages.set(name, pageIndex());
   };
 
-  doc.addPage();
+  doc.font("Helvetica-Bold").fontSize(10).fillColor(COLOR.primary)
+    .text("MAHAR DOCUMENTATION", MARGIN_X, MARGIN_TOP, { characterSpacing: 2.5 });
+  doc.font("Helvetica").fontSize(9).fillColor(COLOR.muted)
+    .text(
+      `Complete User Guide  ·  www.mahar.app  ·  Updated ${new Date().toISOString().slice(0, 10)}`,
+      PAGE_WIDTH - MARGIN_X - 260, MARGIN_TOP + 1, { width: 260, align: "right" },
+    );
+  doc.y = MARGIN_TOP + 42;
   doc.font("Helvetica-Bold").fontSize(24).fillColor(COLOR.text).text("Contents", MARGIN_X, doc.y);
   doc.moveDown(0.4);
   rule();
@@ -324,17 +301,21 @@ export async function GET() {
     }
   }
 
-  /* ---------- Help & support back page ---------- */
+  /* ---------- Help & support back matter — flows after the last article ---------- */
 
-  doc.addPage();
   addDest("guide-support");
-  doc.rect(0, 0, PAGE_WIDTH, 150).fill(COLOR.navy);
-  doc.rect(0, 150, PAGE_WIDTH, 4).fill(COLOR.primary);
-  doc.fillColor("#ffffff").font("Helvetica-Bold").fontSize(10).text("HELP & SUPPORT", MARGIN_X, 175, { characterSpacing: 2 });
-  doc.fontSize(26).text("Need help?", MARGIN_X, 195, { width: CONTENT_WIDTH });
-  doc.font("Helvetica").fontSize(10).fillColor(COLOR.muted)
-    .text("Official Mahar support channels, verified from mahar.app.", MARGIN_X, doc.y + 8, { width: CONTENT_WIDTH });
-  doc.y += 40;
+  ensureSpace(240);
+  doc.font("Helvetica-Bold").fontSize(9).fillColor(COLOR.primary)
+    .text("HELP & SUPPORT", MARGIN_X, doc.y, { characterSpacing: 1.5 });
+  doc.y += 14;
+  doc.font("Helvetica-Bold").fontSize(20).fillColor(COLOR.text)
+    .text("Need help?", MARGIN_X, doc.y, { width: CONTENT_WIDTH });
+  doc.y += 26;
+  doc.font("Helvetica").fontSize(9.5).fillColor(COLOR.muted)
+    .text("Official Mahar support channels, verified from mahar.app.", MARGIN_X, doc.y, { width: CONTENT_WIDTH });
+  doc.y += 20;
+  rule();
+  doc.y += 14;
 
   const supportRows: [string, string][] = [
     ["Hotline", maharSupport.hotline],
@@ -364,10 +345,10 @@ export async function GET() {
     doc.goTo(MARGIN_X, row.y - 2, PAGE_WIDTH - MARGIN_X * 2 - 52, 15, row.dest);
   }
 
-  /* ---------- Footers on every page except the cover ---------- */
+  /* ---------- Footers on every page ---------- */
 
   const range = doc.bufferedPageRange();
-  for (let i = range.start + 1; i < range.start + range.count; i++) {
+  for (let i = range.start; i < range.start + range.count; i++) {
     doc.switchToPage(i);
     // Footers sit below the normal bottom margin; lift the limit so pdfkit
     // doesn't auto-flow them onto throwaway pages.

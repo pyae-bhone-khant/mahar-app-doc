@@ -2,46 +2,37 @@
 
 Generated: 2026-12-23 · Endpoint: `GET /api/pdf`
 
-## Structure (26 pages, A4)
+## Structure (24 pages, A4)
 
-1. Cover — navy brand band, title, guide stats, date
-2. Contents — grouped TOC with verified page numbers + `GoTo` internal links
-3.–7. Category dividers — Getting Started, Mahar Movie, Mahar Music, Mahar Live TV, Help & Support
-8.–25. Articles flow continuously within each category (no forced per-article breaks; a new page starts only when the header + first section no longer fit)
-26. Help & support back page — hotline, phones, email, FAQ site, privacy address
+1. **Contents** — page 1 of the document. Compact brand header ("Mahar Documentation · Complete User Guide · www.mahar.app · Updated …"), grouped TOC with verified page numbers + `GoTo` links. The old navy cover page was removed entirely; useful content starts on page 1.
+2.–6. Category dividers — each immediately followed by its articles (Getting Started, Mahar Movie, Mahar Music, Mahar Live TV, Help & Support).
+7.–23. Articles flow continuously within each category.
+24. Terms tail + **Help & support back matter** — the support block now flows inline after the last article instead of forcing a mostly-empty final page.
 
-Bookmarks: PDF outline with 5 section nodes + 12 article children. TOC page numbers verified against rendered footers.
+Bookmarks: PDF outline with 5 section nodes + 12 article children. TOC page numbers verified against rendered footers (pages 1–24).
 
-## Pagination fixes applied
+## Changes in this pass
 
-- **Orphan chapter tails eliminated.** Previously each article forced `addPage()`, stranding short final sections ("Stay safe", "Watching", "What to include", "Deleting your data") alone on ~85%-empty pages. Articles now flow continuously; `renderArticle` only breaks when header + first section can't fit.
-- **Section keep-together.** `estimateSectionHeight()` pre-measures each section's text and keeps the heading with its content.
-- **Caption/image atomicity.** Screenshots reserve exact rendered height (from real pixel dimensions via `app/lib/media.ts`) + caption height, so images never split and captions never orphan.
-- **Density tuning.** Max image height 215 pt, caption block 32 pt, tightened paragraph/list spacing → 33 → 26 pages with no page under ~300 characters of text except intentional figure pages.
+- **Cover page deleted** — was pure decoration; TOC is now page 1 with a slim brand header carrying title/URL/date.
+- **Blue backgrounds removed** — the navy cover band and the navy support-page banner are gone. Pixel scan of all 24 rendered pages: max blue coverage 0.5% (text/heading accents only); content pages are white with brand color reserved for kickers, rules, and links.
+- **Support back page eliminated as a standalone** — it now flows after the final article, so the terms tail and support channels share one properly-filled page.
+- **Sparse tail fixed** — the terms article's two tiny trailing sections ("Good to know" + "Questions") were merged into one "Good to know and questions" section in `docs.ts`, removing an orphaned ~8-line page.
+- Footers (rule + guide name + page number) now appear on **every** page including page 1.
 
-## Image rendering
+## Pagination behavior (unchanged, verified)
 
-- All **22 screenshots embedded** (verified via `pdfimages`: 22 image XObjects + smasks).
-- Exact aspect ratio preserved: scale computed from real width/height, drawn with explicit `width`/`height` — no `fit`-box guessing, no distortion, no upscaling beyond bounds.
-- Centered on the content column with bold title + muted description caption directly beneath.
-- Missing media renders a clean labeled placeholder box (none currently needed — all files exist).
+- Articles flow continuously; page breaks only when header + first section can't fit.
+- `estimateSectionHeight()` keeps headings with content; image blocks reserve exact aspect-preserved height + caption so neither splits.
 
-## Video handling
+## Inspection results (all 24 pages rendered + analyzed)
 
-All video references **omitted** — the MP4s have no publicly accessible URL, so per spec no fake video boxes or dead links appear. Cover stats updated accordingly.
-
-## Inspection results (every page)
-
-Method: `pdftoppm` render of all 26 pages + PIL ink-coverage analysis + `pdftotext` per-page extraction.
-
-- Blank pages: **none** (the trailing empty split artifact is not a real page).
-- Pages under ~300 chars: **none** after fixes (previously 4 orphan-tail pages).
-- Low-ink pages remaining are intentional: cover, 5 divider pages, TOC, and full-width figure pages — each contains a large screenshot + caption.
-- Heading orphans: prevented by section height estimation.
-- Caption separation: prevented by atomic image+caption reservation.
-- Footer page numbers: sequential 2–26, verified.
+- Blank pages: **none**.
+- Blue blocks: **none** (≤0.5% blue pixels, all text-level).
+- Sparse pages remaining are intentional: TOC, 5 divider pages, and figure-dominant screenshot pages — each contains real content (verified via `pdftotext`).
+- 22 screenshots embedded (`pdfimages` verified), captions intact, aspect ratios preserved.
+- Videos omitted — no publicly accessible URL (per spec).
 
 ## Remaining limitations
 
-- Burmese text is stripped by pdfkit's built-in WinAnsi fonts (channel name, Burmese titles) — a Myanmar TTF embed would be needed to restore it.
-- Screenshot pages are figure-dominant by design; text density varies intentionally.
+- Burmese text stripped by pdfkit WinAnsi fonts (channel name, Burmese titles).
+- MP4s not faststart-optimized (website playback only; irrelevant to PDF).

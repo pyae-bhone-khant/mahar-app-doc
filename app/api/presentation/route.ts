@@ -15,9 +15,15 @@ const FAINT = "9AA1AD";
 const BORDER = "E2E8F0";
 const SURFACE = "F8FAFC";
 const WHITE = "FFFFFF";
+const LIGHT = "CBD5E1";
+const LIGHTER = "94A3B8";
+const ON_NAVY = "E2E8F0";
 
 const SLIDE_W = 13.333;
 const SLIDE_H = 7.5;
+const M = 0.7; // consistent outer margin
+const CONTENT_W = SLIDE_W - M * 2;
+const FOOT_Y = 7.02;
 
 /** Guard: every placed element must stay inside the 16:9 slide bounds. */
 function assertBox(x: number, y: number, w: number, h: number, label: string) {
@@ -85,39 +91,70 @@ function newSlide(ctx: Ctx, background = WHITE): PptxGenJS.Slide {
 }
 
 function footer(slide: PptxGenJS.Slide, page: number) {
+  slide.addShape("line", { x: M, y: 6.82, w: CONTENT_W, h: 0, line: { color: BORDER, width: 0.75 } });
   slide.addText("Mahar Complete User Guide  ·  www.mahar.app", {
-    x: 0.6, y: 7.08, w: 9, h: 0.3, fontFace: "Aptos", fontSize: 9, color: FAINT,
+    x: M, y: FOOT_Y, w: 9, h: 0.3, fontFace: "Aptos", fontSize: 9, color: FAINT,
   });
-  slide.addText(String(page), { x: 12.3, y: 7.08, w: 0.7, h: 0.3, fontFace: "Aptos", fontSize: 9, color: FAINT, align: "right" });
+  slide.addText(String(page), { x: 12.3, y: FOOT_Y, w: 0.73, h: 0.3, fontFace: "Aptos", fontSize: 9, color: FAINT, align: "right" });
 }
 
+/** Shared header for every content slide: accent rule, kicker, title, subtitle. */
 function chrome(slide: PptxGenJS.Slide, kicker: string, title: string, subtitle?: string) {
-  slide.addShape("rect", { x: 0, y: 0, w: SLIDE_W, h: 0.1, fill: { color: PRIMARY }, line: { color: PRIMARY } });
-  slide.addText(kicker.toUpperCase(), { x: 0.7, y: 0.42, w: 11.9, h: 0.3, fontFace: "Aptos", fontSize: 11, color: PRIMARY, bold: true, charSpacing: 2 });
-  slide.addText(title, { x: 0.7, y: 0.72, w: 11.9, h: 0.75, fontFace: "Aptos", fontSize: 27, bold: true, color: TEXT });
+  slide.addShape("rect", { x: 0, y: 0, w: SLIDE_W, h: 0.09, fill: { color: PRIMARY }, line: { color: PRIMARY } });
+  slide.addText(kicker.toUpperCase(), { x: M, y: 0.42, w: CONTENT_W, h: 0.3, fontFace: "Aptos", fontSize: 11, color: PRIMARY, bold: true, charSpacing: 2.5 });
+  slide.addText(title, { x: M, y: 0.74, w: CONTENT_W, h: 0.8, fontFace: "Aptos", fontSize: 27, bold: true, color: NAVY });
   if (subtitle) {
-    slide.addText(subtitle, { x: 0.7, y: 1.5, w: 11.9, h: 0.4, fontFace: "Aptos", fontSize: 13, color: MUTED, italic: true });
+    slide.addText(subtitle, { x: M, y: 1.58, w: CONTENT_W, h: 0.42, fontFace: "Aptos", fontSize: 13, color: MUTED });
   }
 }
 
+/** Clean white image card: contained screenshot + centered caption beneath. */
 function imageFrame(slide: PptxGenJS.Slide, file: string, x: number, y: number, w: number, h: number, caption?: string) {
-  assertBox(x, y, w, h + (caption ? 0.4 : 0), "imageFrame");
-  slide.addShape("roundRect", { x, y, w, h, rectRadius: 0.08, fill: { color: SURFACE }, line: { color: BORDER, width: 1 } });
-  slide.addImage({ path: file, x: x + 0.12, y: y + 0.12, w: w - 0.24, h: h - 0.24, sizing: { type: "contain", w: w - 0.24, h: h - 0.24 } });
+  assertBox(x, y, w, h + (caption ? 0.42 : 0), "imageFrame");
+  slide.addShape("roundRect", { x, y, w, h, rectRadius: 0.1, fill: { color: WHITE }, line: { color: BORDER, width: 1 } });
+  slide.addShape("rect", { x, y: y + h - 0.1, w, h: 0.1, fill: { color: SURFACE }, line: { color: SURFACE } });
+  slide.addImage({ path: file, x: x + 0.14, y: y + 0.14, w: w - 0.28, h: h - 0.28, sizing: { type: "contain", w: w - 0.28, h: h - 0.28 } });
   if (caption) {
-    slide.addText(caption, { x, y: y + h + 0.06, w, h: 0.3, fontFace: "Aptos", fontSize: 10, color: MUTED, align: "center", italic: true });
+    slide.addText(caption, { x: x + 0.2, y: y + h + 0.08, w: w - 0.4, h: 0.32, fontFace: "Aptos", fontSize: 10.5, color: MUTED, align: "center", italic: true });
   }
 }
+
+function bullets(
+  slide: PptxGenJS.Slide,
+  items: string[],
+  x: number, y: number, w: number, h: number,
+  options?: { size?: number; color?: string; bulletColor?: string; gap?: number },
+) {
+  const size = options?.size ?? 15;
+  slide.addText(
+    items.map((item) => ({
+      text: clean(item, 220),
+      options: { bullet: { code: "25AA", indent: 14 }, color: options?.color ?? TEXT, breakLine: true, paraSpaceAfter: options?.gap ?? 14 },
+    })),
+    { x, y, w, h, fontFace: "Aptos", fontSize: size, valign: "top" },
+  );
+}
+
+/* ============================ SLIDES ============================ */
 
 function coverSlide(ctx: Ctx) {
   const slide = newSlide(ctx, NAVY);
-  slide.addShape("rect", { x: 0, y: 4.9, w: SLIDE_W, h: 0.06, fill: { color: PRIMARY }, line: { color: PRIMARY } });
-  slide.addShape("rect", { x: 0, y: 4.96, w: SLIDE_W, h: 0.04, fill: { color: ACCENT }, line: { color: ACCENT } });
-  slide.addText("MAHAR DOCUMENTATION", { x: 0.9, y: 1.15, w: 11.5, h: 0.45, fontFace: "Aptos", fontSize: 15, color: ACCENT, bold: true, charSpacing: 4 });
-  slide.addText("Mahar Complete User Guide", { x: 0.9, y: 1.75, w: 11.5, h: 1.3, fontFace: "Aptos", fontSize: 40, bold: true, color: WHITE });
-  slide.addText("A complete illustrated guide to exploring and using Mahar at www.mahar.app", { x: 0.9, y: 3.15, w: 10.5, h: 0.7, fontFace: "Aptos", fontSize: 17, color: "CBD5E1" });
-  slide.addText(`${docs.length} guides  ·  ${countMedia("screenshot")} screenshots`, { x: 0.9, y: 5.35, w: 11.5, h: 0.4, fontFace: "Aptos", fontSize: 13, color: "94A3B8" });
-  slide.addText(`Movies  ·  Music  ·  Live TV  ·  Support      |      Generated ${new Date().toISOString().slice(0, 10)}`, { x: 0.9, y: 6.6, w: 11.5, h: 0.35, fontFace: "Aptos", fontSize: 11, color: "64748B" });
+  slide.addShape("rect", { x: 0, y: 5.62, w: SLIDE_W, h: 0.05, fill: { color: PRIMARY }, line: { color: PRIMARY } });
+  slide.addShape("rect", { x: 0, y: 5.67, w: SLIDE_W, h: 0.03, fill: { color: ACCENT }, line: { color: ACCENT } });
+  slide.addText("MAHAR DOCUMENTATION", { x: 0.9, y: 1.3, w: 11.5, h: 0.45, fontFace: "Aptos", fontSize: 15, color: ACCENT, bold: true, charSpacing: 4 });
+  slide.addText("Mahar Complete User Guide", { x: 0.9, y: 1.95, w: 11.5, h: 1.35, fontFace: "Aptos", fontSize: 44, bold: true, color: WHITE });
+  slide.addText("A complete illustrated guide to exploring and using Mahar at www.mahar.app", { x: 0.9, y: 3.45, w: 10.8, h: 0.75, fontFace: "Aptos", fontSize: 17, color: LIGHT });
+  slide.addText(
+    [
+      { text: `${docs.length} guides`, options: { breakLine: false } },
+      { text: "   ·   ", options: { breakLine: false } },
+      { text: `${countMedia("screenshot")} screenshots`, options: { breakLine: false } },
+      { text: "   ·   ", options: { breakLine: false } },
+      { text: `${categories.length} sections`, options: { breakLine: false } },
+    ],
+    { x: 0.9, y: 6.0, w: 11.5, h: 0.4, fontFace: "Aptos", fontSize: 13.5, color: LIGHTER },
+  );
+  slide.addText(`Generated ${new Date().toISOString().slice(0, 10)}  ·  Verified against the public mahar.app website`, { x: 0.9, y: 6.85, w: 11.5, h: 0.35, fontFace: "Aptos", fontSize: 11, color: "64748B" });
 }
 
 function contentsSlide(ctx: Ctx) {
@@ -128,15 +165,19 @@ function contentsSlide(ctx: Ctx) {
   categories.forEach((category, index) => {
     const column = index < perColumn ? 0 : 1;
     const row = index % perColumn;
-    const x = 0.7 + column * 6.35;
-    const y = 1.8 + row * 1.72;
+    const x = M + column * 6.35;
+    const y = 2.15 + row * 1.72;
     const articles = docs.filter((article) => article.category === category);
-    slide.addText(category.toUpperCase(), { x, y, w: 5.9, h: 0.3, fontFace: "Aptos", fontSize: 11, color: PRIMARY, bold: true, charSpacing: 1.5 });
+    slide.addShape("rect", { x, y: y - 0.06, w: 0.28, h: 0.28, fill: { color: PRIMARY }, line: { color: PRIMARY } });
+    slide.addText(category.toUpperCase(), { x: x + 0.42, y: y - 0.1, w: 5.4, h: 0.36, fontFace: "Aptos", fontSize: 12.5, color: NAVY, bold: true, charSpacing: 1.2 });
     slide.addText(
-      articles.map((article) => ({ text: article.title, options: { breakLine: true, paraSpaceAfter: 4 } })),
-      { x: x + 0.15, y: y + 0.34, w: 5.6, h: 1.3, fontFace: "Aptos", fontSize: 13, color: TEXT, valign: "top" },
+      articles.map((article, i) => ({
+        text: `${i + 1}.  ${article.title}`,
+        options: { breakLine: true, paraSpaceAfter: 7 },
+      })),
+      { x: x + 0.15, y: y + 0.36, w: 5.6, h: 1.3, fontFace: "Aptos", fontSize: 13.5, color: TEXT, valign: "top" },
     );
-    assertBox(x, y, 5.9, 1.72, `contents:${category}`);
+    assertBox(x, y - 0.1, 5.9, 1.72, `contents:${category}`);
   });
   footer(slide, ctx.slideCount.value);
 }
@@ -144,69 +185,72 @@ function contentsSlide(ctx: Ctx) {
 function dividerSlide(ctx: Ctx, category: string, index: number) {
   const articles = docs.filter((article) => article.category === category);
   const slide = newSlide(ctx, NAVY);
-  slide.addText(String(index).padStart(2, "0"), { x: 0.9, y: 0.8, w: 2.2, h: 1.6, fontFace: "Aptos", fontSize: 72, bold: true, color: PRIMARY_DARK });
-  slide.addText("SECTION", { x: 3.1, y: 1.15, w: 5, h: 0.4, fontFace: "Aptos", fontSize: 13, color: ACCENT, bold: true, charSpacing: 4 });
-  slide.addText(category, { x: 3.1, y: 1.6, w: 9.3, h: 1.1, fontFace: "Aptos", fontSize: 40, bold: true, color: WHITE });
+  slide.addShape("rect", { x: 0, y: 6.55, w: SLIDE_W, h: 0.05, fill: { color: PRIMARY }, line: { color: PRIMARY } });
+  slide.addShape("rect", { x: 0, y: 6.6, w: SLIDE_W, h: 0.03, fill: { color: ACCENT }, line: { color: ACCENT } });
+  slide.addText(String(index).padStart(2, "0"), { x: 0.9, y: 1.5, w: 3.0, h: 1.9, fontFace: "Aptos", fontSize: 88, bold: true, color: PRIMARY_DARK });
+  slide.addText("SECTION", { x: 3.4, y: 1.95, w: 5, h: 0.4, fontFace: "Aptos", fontSize: 13, color: ACCENT, bold: true, charSpacing: 4 });
+  slide.addText(category, { x: 3.4, y: 2.4, w: 9.0, h: 1.2, fontFace: "Aptos", fontSize: 42, bold: true, color: WHITE });
+  slide.addShape("rect", { x: 3.4, y: 3.75, w: 1.4, h: 0.06, fill: { color: ACCENT }, line: { color: ACCENT } });
   slide.addText(
-    articles.map((article) => ({ text: article.title, options: { breakLine: true, paraSpaceAfter: 6 } })),
-    { x: 3.1, y: 2.95, w: 9.3, h: 3.4, fontFace: "Aptos", fontSize: 15, color: "CBD5E1", valign: "top" },
+    articles.map((article) => ({
+      text: article.title,
+      options: { bullet: { code: "25AA", indent: 16 }, color: ON_NAVY, breakLine: true, paraSpaceAfter: 9 },
+    })),
+    { x: 3.4, y: 4.1, w: 9.0, h: 2.6, fontFace: "Aptos", fontSize: 16, valign: "top" },
   );
-  slide.addText(`${articles.length} ${articles.length === 1 ? "guide" : "guides"}`, { x: 3.1, y: 6.5, w: 5, h: 0.35, fontFace: "Aptos", fontSize: 12, color: "94A3B8" });
+  slide.addText(`${articles.length} ${articles.length === 1 ? "guide" : "guides"} in this section`, { x: 3.4, y: 6.85, w: 5, h: 0.35, fontFace: "Aptos", fontSize: 12, color: LIGHTER });
 }
 
 function overviewSlide(ctx: Ctx, article: DocArticle, image?: { spec: MediaSpec; file: string }) {
   const slide = newSlide(ctx);
   chrome(slide, article.category, article.title, article.description);
-  const bullets = summaryBullets(article, 5);
-  slide.addText(
-    bullets.map((bullet) => ({ text: bullet, options: { bullet: { code: "2022" }, breakLine: true, paraSpaceAfter: 10 } })),
-    { x: 0.7, y: 2.15, w: image ? 5.9 : 11.9, h: 4.4, fontFace: "Aptos", fontSize: 14, color: TEXT, valign: "top" },
-  );
+  bullets(slide, summaryBullets(article, 5), M, 2.25, image ? 5.8 : CONTENT_W, 4.4, { size: 14, gap: 13 });
   if (image) {
-    imageFrame(slide, image.file, 7.0, 2.15, 5.65, 4.15, image.spec.title);
+    imageFrame(slide, image.file, 7.0, 2.25, 5.63, 4.3, image.spec.title);
   } else {
-    slide.addShape("roundRect", { x: 7.0, y: 2.15, w: 5.65, h: 4.15, rectRadius: 0.08, fill: { color: SURFACE }, line: { color: BORDER, width: 1 } });
-    slide.addText("AT A GLANCE", { x: 7.35, y: 2.4, w: 5, h: 0.3, fontFace: "Aptos", fontSize: 10, color: PRIMARY, bold: true, charSpacing: 2 });
+    slide.addShape("roundRect", { x: 7.0, y: 2.25, w: 5.63, h: 4.3, rectRadius: 0.1, fill: { color: SURFACE }, line: { color: BORDER, width: 1 } });
+    slide.addText("AT A GLANCE", { x: 7.4, y: 2.55, w: 4.8, h: 0.3, fontFace: "Aptos", fontSize: 10.5, color: PRIMARY, bold: true, charSpacing: 2 });
     slide.addText(
       [
-        { text: `Reading time: ${article.readingMinutes} min`, options: { breakLine: true, paraSpaceAfter: 8 } },
-        { text: `Last updated: ${article.updatedAt}`, options: { breakLine: true, paraSpaceAfter: 8 } },
-        { text: "Status: Verified against mahar.app", options: { breakLine: true, paraSpaceAfter: 8 } },
-        { text: `Related: ${article.related.map((slug) => docs.find((d) => d.slug === slug)?.title ?? slug).join(", ")}`, options: { breakLine: true } },
+        { text: `Reading time: ${article.readingMinutes} min`, options: { breakLine: true, paraSpaceAfter: 10 } },
+        { text: `Last updated: ${article.updatedAt}`, options: { breakLine: true, paraSpaceAfter: 10 } },
+        { text: "Status: Verified against mahar.app", options: { breakLine: true, paraSpaceAfter: 10 } },
+        { text: `Related guides: ${article.related.map((slug) => docs.find((d) => d.slug === slug)?.title ?? slug).join(", ")}`, options: { breakLine: true } },
       ],
-      { x: 7.35, y: 2.85, w: 5.1, h: 3.2, fontFace: "Aptos", fontSize: 13, color: TEXT, valign: "top" },
+      { x: 7.4, y: 3.05, w: 4.9, h: 3.3, fontFace: "Aptos", fontSize: 14, color: TEXT, valign: "top" },
     );
   }
   footer(slide, ctx.slideCount.value);
 }
 
-function screenshotSlide(ctx: Ctx, article: DocArticle, image: { spec: MediaSpec; file: string }, bullets: string[], side: "left" | "right" = "right") {
+function screenshotSlide(ctx: Ctx, article: DocArticle, image: { spec: MediaSpec; file: string }, points: string[], side: "left" | "right" = "right") {
   const slide = newSlide(ctx);
   chrome(slide, article.category, image.spec.title, clean(image.spec.description, 160));
-  const textX = side === "right" ? 0.7 : 7.1;
-  const textW = 5.6;
-  const imgX = side === "right" ? 6.9 : 0.7;
-  const imgW = 5.75;
-  slide.addText(
-    bullets.map((bullet) => ({ text: bullet, options: { bullet: { code: "2022" }, breakLine: true, paraSpaceAfter: 9 } })),
-    { x: textX, y: 2.2, w: textW, h: 4.3, fontFace: "Aptos", fontSize: 13.5, color: TEXT, valign: "top" },
-  );
-  imageFrame(slide, image.file, imgX, 2.2, imgW, 4.0, image.spec.title);
+  const textX = side === "right" ? M : 7.0;
+  const textW = 5.55;
+  const imgX = side === "right" ? 7.0 : M;
+  bullets(slide, points, textX, 2.3, textW, 4.2, { size: 15, gap: 15 });
+  imageFrame(slide, image.file, imgX, 2.3, 5.63, 4.05, image.spec.title);
   footer(slide, ctx.slideCount.value);
 }
 
+/** Numbered steps rendered as navy badge + text rows. */
 function stepsSlide(ctx: Ctx, article: DocArticle, title: string, steps: string[], image?: { spec: MediaSpec; file: string }) {
   const slide = newSlide(ctx);
   chrome(slide, article.category, title);
-  const stepTexts = steps.map((step, index) => ({
-    text: `${index + 1}.  ${step}`,
-    options: { breakLine: true, paraSpaceAfter: 12 },
-  }));
-  slide.addText(stepTexts, {
-    x: 0.7, y: 1.95, w: image ? 6.0 : 11.9, h: 4.9, fontFace: "Aptos", fontSize: 15, color: TEXT, valign: "top",
+  const stepH = Math.min(1.12, 4.75 / Math.max(steps.length, 1));
+  const textX = image ? 0.7 : M;
+  const textW = image ? 6.0 : CONTENT_W;
+  steps.forEach((step, index) => {
+    const y = 2.15 + index * stepH;
+    slide.addShape("ellipse", { x: textX, y: y + 0.06, w: 0.5, h: 0.5, fill: { color: NAVY }, line: { color: NAVY } });
+    slide.addText(String(index + 1), { x: textX, y: y + 0.06, w: 0.5, h: 0.5, fontFace: "Aptos", fontSize: 17, bold: true, color: WHITE, align: "center", valign: "middle" });
+    slide.addText(clean(step, 200), {
+      x: textX + 0.72, y, w: textW - 0.72, h: stepH - 0.08, fontFace: "Aptos", fontSize: 15.5, color: TEXT, valign: "middle",
+    });
   });
   if (image) {
-    imageFrame(slide, image.file, 7.1, 1.95, 5.55, 4.6, image.spec.title);
+    imageFrame(slide, image.file, 7.1, 2.15, 5.53, 4.55, image.spec.title);
   }
   footer(slide, ctx.slideCount.value);
 }
@@ -215,49 +259,52 @@ function faqSlide(ctx: Ctx, pairs: [string, string][], title: string) {
   const slide = newSlide(ctx);
   chrome(slide, "Help & Support", title);
   pairs.forEach(([question, answer], index) => {
-    const y = 1.95 + index * 1.62;
-    slide.addShape("roundRect", { x: 0.7, y, w: 11.93, h: 1.42, rectRadius: 0.07, fill: { color: index % 2 === 0 ? SURFACE : WHITE }, line: { color: BORDER, width: 1 } });
-    slide.addShape("rect", { x: 0.7, y, w: 0.09, h: 1.42, fill: { color: PRIMARY }, line: { color: PRIMARY } });
-    slide.addText(`Q  ${question}`, { x: 1.0, y: y + 0.14, w: 11.3, h: 0.4, fontFace: "Aptos", fontSize: 14.5, bold: true, color: TEXT });
-    slide.addText(clean(answer, 220), { x: 1.0, y: y + 0.58, w: 11.3, h: 0.75, fontFace: "Aptos", fontSize: 12.5, color: MUTED, valign: "top" });
+    const y = 2.1 + index * 1.58;
+    slide.addShape("roundRect", { x: M, y, w: CONTENT_W, h: 1.4, rectRadius: 0.08, fill: { color: index % 2 === 0 ? SURFACE : WHITE }, line: { color: BORDER, width: 1 } });
+    slide.addShape("rect", { x: M, y, w: 0.08, h: 1.4, fill: { color: PRIMARY }, line: { color: PRIMARY } });
+    slide.addText(`Q  ${question}`, { x: M + 0.35, y: y + 0.16, w: CONTENT_W - 0.7, h: 0.4, fontFace: "Aptos", fontSize: 15, bold: true, color: NAVY });
+    slide.addText(clean(answer, 240), { x: M + 0.35, y: y + 0.58, w: CONTENT_W - 0.7, h: 0.75, fontFace: "Aptos", fontSize: 13, color: MUTED, valign: "top" });
   });
   footer(slide, ctx.slideCount.value);
 }
 
-function infoCardsSlide(ctx: Ctx, title: string, subtitle: string, cards: { label: string; value: string; note?: string }[]) {
+function infoCardsSlide(ctx: Ctx, title: string, subtitle: string, cards: { label: string; value: string | string[]; note?: string }[]) {
   const slide = newSlide(ctx);
   chrome(slide, "Help & Support", title, subtitle);
-  const cardW = (11.93 - (cards.length - 1) * 0.3) / cards.length;
+  const gap = 0.35;
+  const cardW = (CONTENT_W - (cards.length - 1) * gap) / cards.length;
   cards.forEach((card, index) => {
-    const x = 0.7 + index * (cardW + 0.3);
-    slide.addShape("roundRect", { x, y: 2.3, w: cardW, h: 3.5, rectRadius: 0.09, fill: { color: SURFACE }, line: { color: BORDER, width: 1 } });
-    slide.addShape("rect", { x, y: 2.3, w: cardW, h: 0.09, fill: { color: PRIMARY }, line: { color: PRIMARY } });
-    slide.addText(card.label.toUpperCase(), { x: x + 0.3, y: 2.65, w: cardW - 0.6, h: 0.35, fontFace: "Aptos", fontSize: 10.5, color: PRIMARY, bold: true, charSpacing: 1.5 });
-    slide.addText(card.value, { x: x + 0.3, y: 3.1, w: cardW - 0.6, h: 1.9, fontFace: "Aptos", fontSize: 17, bold: true, color: TEXT, valign: "top" });
+    const x = M + index * (cardW + gap);
+    slide.addShape("roundRect", { x, y: 2.35, w: cardW, h: 3.9, rectRadius: 0.1, fill: { color: SURFACE }, line: { color: BORDER, width: 1 } });
+    slide.addShape("rect", { x, y: 2.35, w: cardW, h: 0.1, fill: { color: PRIMARY }, line: { color: PRIMARY } });
+    slide.addText(card.label.toUpperCase(), { x: x + 0.32, y: 2.7, w: cardW - 0.64, h: 0.35, fontFace: "Aptos", fontSize: 10.5, color: PRIMARY, bold: true, charSpacing: 1.5 });
+    const valueLines = Array.isArray(card.value) ? card.value : [card.value];
+    slide.addText(
+      valueLines.map((line, i) => ({ text: clean(line, 80), options: { breakLine: i < valueLines.length - 1, paraSpaceAfter: 4 } })),
+      { x: x + 0.32, y: 3.15, w: cardW - 0.64, h: 2.1, fontFace: "Aptos", fontSize: 14.5, bold: true, color: NAVY, valign: "top" },
+    );
     if (card.note) {
-      slide.addText(card.note, { x: x + 0.3, y: 5.35, w: cardW - 0.6, h: 0.4, fontFace: "Aptos", fontSize: 10.5, color: MUTED });
+      slide.addText(card.note, { x: x + 0.32, y: 5.75, w: cardW - 0.64, h: 0.4, fontFace: "Aptos", fontSize: 11, color: MUTED });
     }
   });
   footer(slide, ctx.slideCount.value);
 }
 
-function bulletsSlide(ctx: Ctx, article: DocArticle, title: string, bullets: string[], image?: { spec: MediaSpec; file: string }) {
+function bulletsSlide(ctx: Ctx, article: DocArticle, title: string, items: string[], image?: { spec: MediaSpec; file: string }) {
   const slide = newSlide(ctx);
   chrome(slide, article.category, title, article.description);
-  slide.addText(
-    bullets.map((bullet) => ({ text: clean(bullet, 180), options: { bullet: { code: "2022" }, breakLine: true, paraSpaceAfter: 12 } })),
-    { x: 0.7, y: 2.1, w: image ? 5.9 : 11.9, h: 4.7, fontFace: "Aptos", fontSize: 14.5, color: TEXT, valign: "top" },
-  );
-  if (image) imageFrame(slide, image.file, 7.0, 2.1, 5.65, 4.3, image.spec.title);
+  bullets(slide, items, M, 2.25, image ? 5.8 : CONTENT_W, 4.3, { size: 15, gap: 14 });
+  if (image) imageFrame(slide, image.file, 7.0, 2.25, 5.63, 4.0, image.spec.title);
   footer(slide, ctx.slideCount.value);
 }
 
 function closingSlide(ctx: Ctx) {
   const slide = newSlide(ctx, NAVY);
-  slide.addShape("rect", { x: 0, y: 3.3, w: SLIDE_W, h: 0.05, fill: { color: PRIMARY }, line: { color: PRIMARY } });
-  slide.addText("Mahar Documentation", { x: 0.8, y: 2.2, w: 11.7, h: 0.9, fontFace: "Aptos", fontSize: 36, bold: true, color: WHITE, align: "center" });
-  slide.addText("Official support and verified guidance  ·  www.mahar.app", { x: 0.8, y: 3.55, w: 11.7, h: 0.5, fontFace: "Aptos", fontSize: 17, color: "CBD5E1", align: "center" });
-  slide.addText(`Generated ${new Date().toISOString().slice(0, 10)}  ·  All screenshots are genuine captures from mahar.app`, { x: 0.8, y: 6.4, w: 11.7, h: 0.4, fontFace: "Aptos", fontSize: 12, color: "94A3B8", align: "center" });
+  slide.addShape("rect", { x: 0, y: 3.32, w: SLIDE_W, h: 0.05, fill: { color: PRIMARY }, line: { color: PRIMARY } });
+  slide.addShape("rect", { x: 0, y: 3.37, w: SLIDE_W, h: 0.03, fill: { color: ACCENT }, line: { color: ACCENT } });
+  slide.addText("Mahar Documentation", { x: 0.8, y: 2.15, w: 11.7, h: 0.9, fontFace: "Aptos", fontSize: 38, bold: true, color: WHITE, align: "center" });
+  slide.addText("Official support and verified guidance  ·  www.mahar.app", { x: 0.8, y: 3.6, w: 11.7, h: 0.5, fontFace: "Aptos", fontSize: 17, color: LIGHT, align: "center" });
+  slide.addText(`Generated ${new Date().toISOString().slice(0, 10)}  ·  All screenshots are genuine captures from mahar.app`, { x: 0.8, y: 6.4, w: 11.7, h: 0.4, fontFace: "Aptos", fontSize: 12, color: LIGHTER, align: "center" });
 }
 
 function countMedia(kind: "screenshot" | "video"): number {
@@ -308,7 +355,7 @@ export async function GET() {
   const iosSteps = sectionSteps(download, "iphone");
   if (iosSteps.length) stepsSlide(ctx, download, "Install on iPhone and iPad", iosSteps, shot("App Store listing"));
   const tvSteps = sectionSteps(download, "android-tv");
-  if (tvSteps.length) stepsSlide(ctx, download, "Install on Android TV", tvSteps);
+  if (tvSteps.length) stepsSlide(ctx, download, "Install on Android TV", tvSteps, shot("Android TV download"));
 
   /* Section: Mahar Movie */
   dividerSlide(ctx, "Mahar Movie", 2);
@@ -383,24 +430,26 @@ export async function GET() {
   dividerSlide(ctx, "Mahar Live TV", 4);
 
   const liveTv = findArticle("live-tv");
-  overviewSlide(ctx, liveTv, screenshotsFor("live-tv")[0]);
+  const liveTvShots = screenshotsFor("live-tv");
+  overviewSlide(ctx, liveTv, liveTvShots[0]);
+  const scheduleShot = liveTvShots.find((entry) => entry.spec.filename === "live-tv-schedule.png");
   bulletsSlide(ctx, liveTv, "Today's schedule and watching", [
-    "The channel မဟာရုပ်သံလိုင်း broadcasts Myanmar videos and films daily in HD.",
-    "ယနေ့အစီအစဉ်များ shows today's programs and loads automatically.",
+    "The channel broadcasts Myanmar videos and films daily in HD.",
+    "The today's-programs section loads the day's schedule automatically — if it shows a loading message, check back in a moment.",
     "The Live TV page is a channel guide — playback happens in the Mahar app or official player.",
-  ]);
+  ], scheduleShot);
 
   /* Section: Help & Support */
   dividerSlide(ctx, "Help & Support", 5);
 
   const faq = findArticle("faq");
-  const faqPairs = faq.sections.map((section) => [section.title.replace(/\?$/, "?"), section.body.join(" ")] as [string, string]);
+  const faqPairs = faq.sections.map((section) => [section.title, section.body.join(" ")] as [string, string]);
   faqSlide(ctx, faqPairs.slice(0, 3), "Frequently asked questions");
   faqSlide(ctx, faqPairs.slice(3), "Frequently asked questions (continued)");
 
   infoCardsSlide(ctx, "Contacting support", "Official channels verified from mahar.app", [
     { label: "Hotline", value: maharSupport.hotline, note: "Call anytime" },
-    { label: "Phone", value: maharSupport.phones.join("  ·  "), note: "Two official lines" },
+    { label: "Phone", value: maharSupport.phones, note: "Two official lines" },
     { label: "Email", value: maharSupport.email, note: "General support" },
     { label: "FAQ site", value: "faq.maharmovie.com", note: "Self-service help" },
   ]);
