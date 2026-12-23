@@ -331,6 +331,18 @@ function closingSlide(ctx: Ctx) {
 export const maxDuration = 60;
 
 export async function GET(request: Request) {
+  try {
+    return await generate(request);
+  } catch (error) {
+    console.error("presentation export failed:", error);
+    return Response.json(
+      { error: error instanceof Error ? error.message : "Unknown error" },
+      { status: 500 },
+    );
+  }
+}
+
+async function generate(request: Request) {
   await connection();
 
   // Resolve every screenshot up front: locally via fs, or over HTTP on
