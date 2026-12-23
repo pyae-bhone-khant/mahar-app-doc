@@ -2,7 +2,7 @@ import { connection } from "next/server";
 import PDFDocument from "pdfkit";
 import { categories, docs, maharSupport, type DocArticle, type DocSection } from "../../content/docs";
 import { mediaManifest, type MediaSpec } from "../../content/media";
-import { getMediaStatus, isUsableImage, publicFilePath } from "../../lib/media";
+import { embedImage, resolveMedia, type EmbedImage } from "../../lib/media";
 import { maharBrand } from "../../config/brand";
 
 const PAGE_WIDTH = 595.28;
@@ -39,8 +39,24 @@ function clean(text: string): string {
     .trim();
 }
 
-export async function GET() {
+export const maxDuration = 60;
+
+export async function GET(request: Request) {
   await connection();
+
+  // Resolve every screenshot up front: locally via fs, or over HTTP on
+  // serverless deploys where `public/` is not in the function bundle.
+  const origin = new URL(request.url).origin;
+  const screenshotPaths = [...new Set(
+    Object.values(mediaManifest).flat()
+      .filter((item) => item.kind === "screenshot")
+      .map((item) => item.path),
+  )];
+  const embeds = new Map<string, EmbedImage | null>();
+  await Promise.all(screenshotPaths.map(async (urlPath) => {
+    const media = await resolveMedia(urlPath, origin);
+    embeds.set(urlPath, media ? await embedImage(media) : null);
+  }));
 
   const doc = new PDFDocument({
     size: "A4",
@@ -137,8 +153,8 @@ export async function GET() {
   /* ---------- Media rendering ---------- */
 
   const renderScreenshot = (item: Extract<MediaSpec, { kind: "screenshot" }>) => {
-    const status = getMediaStatus(item.path);
-    if (!isUsableImage(status)) {
+    const embed = embeds.get(item.path) ?? null;
+    if (!embed) {
       // Clean labeled placeholder for media the owner has not uploaded yet.
       ensureSpace(120);
       const boxY = doc.y;
@@ -158,16 +174,16 @@ export async function GET() {
     // Exact rendered size from real image dimensions — never distorted, never split.
     let drawW = CONTENT_WIDTH;
     let drawH = MAX_IMAGE_HEIGHT;
-    if (status.width && status.height) {
-      const scale = Math.min(CONTENT_WIDTH / status.width, MAX_IMAGE_HEIGHT / status.height);
-      drawW = status.width * scale;
-      drawH = status.height * scale;
+    if (embed.width && embed.height) {
+      const scale = Math.min(CONTENT_WIDTH / embed.width, MAX_IMAGE_HEIGHT / embed.height);
+      drawW = embed.width * scale;
+      drawH = embed.height * scale;
     }
     ensureSpace(drawH + CAPTION_HEIGHT + 14);
 
     try {
       const drawX = MARGIN_X + (CONTENT_WIDTH - drawW) / 2;
-      doc.image(publicFilePath(item.path), drawX, doc.y, { width: drawW, height: drawH });
+      doc.image(embed.data, drawX, doc.y, { width: drawW, height: drawH });
       doc.y += drawH + 8;
       doc.font("Helvetica-Bold").fontSize(8.5).fillColor(COLOR.text)
         .text(clean(item.title), MARGIN_X + CONTENT_WIDTH / 2, doc.y, { width: CONTENT_WIDTH - 40, align: "center" });

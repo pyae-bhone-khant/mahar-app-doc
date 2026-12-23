@@ -1,4 +1,4 @@
-import { existsSync, openSync, readSync, closeSync, fstatSync } from "node:fs";
+import { existsSync, openSync, readSync, closeSync, fstatSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 /**
@@ -109,4 +109,150 @@ export function isUsableImage(status: MediaStatus): boolean {
 
 export function isUsableVideo(status: MediaStatus): boolean {
   return status.exists && status.readable && ["mp4", "webm"].includes(status.format ?? "");
+}
+
+/* ---------- Async resolution for export routes ----------
+   On Vercel, `public/` assets are served from the CDN edge and are NOT
+   present in the function's filesystem, so fs checks fail there. resolveMedia
+   falls back to fetching the file from the deployment's own origin. */
+
+export type ResolvedMedia = MediaStatus & {
+  data: Buffer;
+  mime: string;
+};
+
+const MIME: Record<string, string> = {
+  png: "image/png",
+  jpeg: "image/jpeg",
+  gif: "image/gif",
+  webp: "image/webp",
+  mp4: "video/mp4",
+  webm: "video/webm",
+};
+
+function mimeFor(format: MediaStatus["format"]): string {
+  return (format && MIME[format]) || "application/octet-stream";
+}
+
+/** Sniff format + dimensions from a buffer (fs- or fetch-sourced). */
+export function parseMediaBuffer(data: Buffer): Pick<MediaStatus, "format" | "width" | "height" | "sizeBytes" | "readable"> {
+  const result: Pick<MediaStatus, "format" | "width" | "height" | "sizeBytes" | "readable"> = {
+    format: null, readable: false, sizeBytes: data.length,
+  };
+  if (!data.length) return result;
+  result.format = sniffFormat(data.subarray(0, Math.min(data.length, 512 * 1024)));
+  result.readable = result.format !== "unknown";
+  if (result.format === "png" || result.format === "jpeg" || result.format === "gif" || result.format === "webp") {
+    const size = imageSize(data.subarray(0, Math.min(data.length, 512 * 1024)), result.format);
+    if (size) {
+      result.width = size.width;
+      result.height = size.height;
+    }
+  }
+  return result;
+}
+
+const resolvedCache = new Map<string, Promise<ResolvedMedia | null>>();
+
+/**
+ * Resolve a public media path to bytes. Tries the local filesystem first
+ * (dev / `next start`), then fetches `${origin}${urlPath}` — which works on
+ * Vercel where public assets live on the CDN. Result cached per process.
+ */
+export function resolveMedia(urlPath: string, origin?: string): Promise<ResolvedMedia | null> {
+  const key = `${urlPath}|${origin ?? ""}`;
+  let pending = resolvedCache.get(key);
+  if (!pending) {
+    pending = (async (): Promise<ResolvedMedia | null> => {
+      const status = getMediaStatus(urlPath);
+      if (status.exists && status.readable && (status.format === "png" || status.format === "jpeg" || status.format === "gif" || status.format === "webp" || status.format === "mp4" || status.format === "webm")) {
+        try {
+          const data = readFileSync(status.filePath);
+          return { ...status, data, mime: mimeFor(status.format) };
+        } catch {
+          // fall through to HTTP fetch
+        }
+      }
+      if (!origin) return null;
+      try {
+        const response = await fetch(`${origin}${urlPath}`, { cache: "force-cache" });
+        if (!response.ok) return null;
+        const data = Buffer.from(await response.arrayBuffer());
+        const parsed = parseMediaBuffer(data);
+        if (!parsed.readable) return null;
+        return {
+          urlPath,
+          filePath: status.filePath,
+          exists: true,
+          readable: true,
+          format: parsed.format,
+          width: parsed.width,
+          height: parsed.height,
+          sizeBytes: parsed.sizeBytes,
+          data,
+          mime: mimeFor(parsed.format),
+        };
+      } catch {
+        return null;
+      }
+    })();
+    resolvedCache.set(key, pending);
+  }
+  return pending;
+}
+
+/* ---------- Embed-optimized images ----------
+   Serverless response payloads are size-limited, so large PNG screenshots are
+   re-encoded to JPEG (quality 82, max 1800px wide) before embedding. Aspect
+   ratio is preserved; reported dimensions stay the original ones. */
+
+const EMBED_MAX_WIDTH = 1800;
+const EMBED_JPEG_QUALITY = 82;
+const JPEG_THRESHOLD_BYTES = 350 * 1024;
+
+export type EmbedImage = {
+  data: Buffer;
+  mime: "image/jpeg" | "image/png";
+  width: number;
+  height: number;
+};
+
+const embedCache = new Map<string, Promise<EmbedImage | null>>();
+
+export function embedImage(media: ResolvedMedia): Promise<EmbedImage | null> {
+  const key = `${media.urlPath}|${media.sizeBytes ?? 0}`;
+  let pending = embedCache.get(key);
+  if (!pending) {
+    pending = (async (): Promise<EmbedImage | null> => {
+      const isPng = media.format === "png";
+      const needsRecode = isPng && (media.sizeBytes ?? 0) > JPEG_THRESHOLD_BYTES;
+      if (!needsRecode) {
+        if (media.format !== "png" && media.format !== "jpeg") return null;
+        return {
+          data: media.data,
+          mime: media.format === "png" ? "image/png" : "image/jpeg",
+          width: media.width ?? 0,
+          height: media.height ?? 0,
+        };
+      }
+      try {
+        const sharp = (await import("sharp")).default;
+        const out = await sharp(media.data)
+          .resize({ width: EMBED_MAX_WIDTH, withoutEnlargement: true })
+          .jpeg({ quality: EMBED_JPEG_QUALITY, mozjpeg: true })
+          .toBuffer({ resolveWithObject: true });
+        return {
+          data: out.data,
+          mime: "image/jpeg",
+          width: media.width ?? out.info.width,
+          height: media.height ?? out.info.height,
+        };
+      } catch {
+        // sharp unavailable — embed the original PNG rather than fail.
+        return { data: media.data, mime: "image/png", width: media.width ?? 0, height: media.height ?? 0 };
+      }
+    })();
+    embedCache.set(key, pending);
+  }
+  return pending;
 }

@@ -2,7 +2,7 @@ import { connection } from "next/server";
 import PptxGenJS from "pptxgenjs";
 import { categories, docs, maharSupport, type DocArticle } from "../../content/docs";
 import { mediaManifest, type MediaSpec } from "../../content/media";
-import { getMediaStatus, isUsableImage } from "../../lib/media";
+import { embedImage, resolveMedia, type EmbedImage } from "../../lib/media";
 import { maharBrand } from "../../config/brand";
 
 const PRIMARY = maharBrand.primary.replace("#", "");
@@ -45,12 +45,15 @@ function clean(text: string, maxLength = 500): string {
   return cleaned.length > maxLength ? `${cleaned.slice(0, maxLength - 1)}...` : cleaned;
 }
 
-function screenshotsFor(slug: string) {
-  const result: { spec: Extract<MediaSpec, { kind: "screenshot" }>; file: string }[] = [];
+type Shot = { spec: Extract<MediaSpec, { kind: "screenshot" }>; embed: EmbedImage };
+type Embeds = Map<string, EmbedImage | null>;
+
+function screenshotsFor(slug: string, embeds: Embeds): Shot[] {
+  const result: Shot[] = [];
   for (const item of mediaManifest[slug] || []) {
     if (item.kind !== "screenshot") continue;
-    const status = getMediaStatus(item.path);
-    if (isUsableImage(status)) result.push({ spec: item, file: status.filePath });
+    const embed = embeds.get(item.path);
+    if (embed) result.push({ spec: item, embed });
   }
   return result;
 }
@@ -109,11 +112,29 @@ function chrome(slide: PptxGenJS.Slide, kicker: string, title: string, subtitle?
 }
 
 /** Clean white image card: contained screenshot + centered caption beneath. */
-function imageFrame(slide: PptxGenJS.Slide, file: string, x: number, y: number, w: number, h: number, caption?: string) {
+function imageFrame(slide: PptxGenJS.Slide, image: EmbedImage, x: number, y: number, w: number, h: number, caption?: string) {
   assertBox(x, y, w, h + (caption ? 0.42 : 0), "imageFrame");
   slide.addShape("roundRect", { x, y, w, h, rectRadius: 0.1, fill: { color: WHITE }, line: { color: BORDER, width: 1 } });
   slide.addShape("rect", { x, y: y + h - 0.1, w, h: 0.1, fill: { color: SURFACE }, line: { color: SURFACE } });
-  slide.addImage({ path: file, x: x + 0.14, y: y + 0.14, w: w - 0.28, h: h - 0.28, sizing: { type: "contain", w: w - 0.28, h: h - 0.28 } });
+  // Manual contain-fit: compute the largest aspect-preserving rect inside the
+  // padded frame so screenshots are never stretched or cropped.
+  const pad = 0.14;
+  const availW = w - pad * 2;
+  const availH = h - pad * 2;
+  const aspect = image.width > 0 && image.height > 0 ? image.width / image.height : availW / availH;
+  let iw = availW;
+  let ih = availW / aspect;
+  if (ih > availH) {
+    ih = availH;
+    iw = availH * aspect;
+  }
+  const ix = x + pad + (availW - iw) / 2;
+  const iy = y + pad + (availH - ih) / 2;
+  assertBox(ix, iy, iw, ih, "imageFrame:image");
+  slide.addImage({
+    data: `data:${image.mime};base64,${image.data.toString("base64")}`,
+    x: ix, y: iy, w: iw, h: ih,
+  });
   if (caption) {
     slide.addText(caption, { x: x + 0.2, y: y + h + 0.08, w: w - 0.4, h: 0.32, fontFace: "Aptos", fontSize: 10.5, color: MUTED, align: "center", italic: true });
   }
@@ -137,7 +158,7 @@ function bullets(
 
 /* ============================ SLIDES ============================ */
 
-function coverSlide(ctx: Ctx) {
+function coverSlide(ctx: Ctx, shotCount: number) {
   const slide = newSlide(ctx, NAVY);
   slide.addShape("rect", { x: 0, y: 5.62, w: SLIDE_W, h: 0.05, fill: { color: PRIMARY }, line: { color: PRIMARY } });
   slide.addShape("rect", { x: 0, y: 5.67, w: SLIDE_W, h: 0.03, fill: { color: ACCENT }, line: { color: ACCENT } });
@@ -148,7 +169,7 @@ function coverSlide(ctx: Ctx) {
     [
       { text: `${docs.length} guides`, options: { breakLine: false } },
       { text: "   ·   ", options: { breakLine: false } },
-      { text: `${countMedia("screenshot")} screenshots`, options: { breakLine: false } },
+      { text: `${shotCount} screenshots`, options: { breakLine: false } },
       { text: "   ·   ", options: { breakLine: false } },
       { text: `${categories.length} sections`, options: { breakLine: false } },
     ],
@@ -201,12 +222,12 @@ function dividerSlide(ctx: Ctx, category: string, index: number) {
   slide.addText(`${articles.length} ${articles.length === 1 ? "guide" : "guides"} in this section`, { x: 3.4, y: 6.85, w: 5, h: 0.35, fontFace: "Aptos", fontSize: 12, color: LIGHTER });
 }
 
-function overviewSlide(ctx: Ctx, article: DocArticle, image?: { spec: MediaSpec; file: string }) {
+function overviewSlide(ctx: Ctx, article: DocArticle, image?: Shot) {
   const slide = newSlide(ctx);
   chrome(slide, article.category, article.title, article.description);
   bullets(slide, summaryBullets(article, 5), M, 2.25, image ? 5.8 : CONTENT_W, 4.4, { size: 14, gap: 13 });
   if (image) {
-    imageFrame(slide, image.file, 7.0, 2.25, 5.63, 4.3, image.spec.title);
+    imageFrame(slide, image.embed, 7.0, 2.25, 5.63, 4.3, image.spec.title);
   } else {
     slide.addShape("roundRect", { x: 7.0, y: 2.25, w: 5.63, h: 4.3, rectRadius: 0.1, fill: { color: SURFACE }, line: { color: BORDER, width: 1 } });
     slide.addText("AT A GLANCE", { x: 7.4, y: 2.55, w: 4.8, h: 0.3, fontFace: "Aptos", fontSize: 10.5, color: PRIMARY, bold: true, charSpacing: 2 });
@@ -223,19 +244,19 @@ function overviewSlide(ctx: Ctx, article: DocArticle, image?: { spec: MediaSpec;
   footer(slide, ctx.slideCount.value);
 }
 
-function screenshotSlide(ctx: Ctx, article: DocArticle, image: { spec: MediaSpec; file: string }, points: string[], side: "left" | "right" = "right") {
+function screenshotSlide(ctx: Ctx, article: DocArticle, image: Shot, points: string[], side: "left" | "right" = "right") {
   const slide = newSlide(ctx);
   chrome(slide, article.category, image.spec.title, clean(image.spec.description, 160));
   const textX = side === "right" ? M : 7.0;
   const textW = 5.55;
   const imgX = side === "right" ? 7.0 : M;
   bullets(slide, points, textX, 2.3, textW, 4.2, { size: 15, gap: 15 });
-  imageFrame(slide, image.file, imgX, 2.3, 5.63, 4.05, image.spec.title);
+  imageFrame(slide, image.embed, imgX, 2.3, 5.63, 4.05, image.spec.title);
   footer(slide, ctx.slideCount.value);
 }
 
 /** Numbered steps rendered as navy badge + text rows. */
-function stepsSlide(ctx: Ctx, article: DocArticle, title: string, steps: string[], image?: { spec: MediaSpec; file: string }) {
+function stepsSlide(ctx: Ctx, article: DocArticle, title: string, steps: string[], image?: Shot) {
   const slide = newSlide(ctx);
   chrome(slide, article.category, title);
   const stepH = Math.min(1.12, 4.75 / Math.max(steps.length, 1));
@@ -250,7 +271,7 @@ function stepsSlide(ctx: Ctx, article: DocArticle, title: string, steps: string[
     });
   });
   if (image) {
-    imageFrame(slide, image.file, 7.1, 2.15, 5.53, 4.55, image.spec.title);
+    imageFrame(slide, image.embed, 7.1, 2.15, 5.53, 4.55, image.spec.title);
   }
   footer(slide, ctx.slideCount.value);
 }
@@ -290,11 +311,11 @@ function infoCardsSlide(ctx: Ctx, title: string, subtitle: string, cards: { labe
   footer(slide, ctx.slideCount.value);
 }
 
-function bulletsSlide(ctx: Ctx, article: DocArticle, title: string, items: string[], image?: { spec: MediaSpec; file: string }) {
+function bulletsSlide(ctx: Ctx, article: DocArticle, title: string, items: string[], image?: Shot) {
   const slide = newSlide(ctx);
   chrome(slide, article.category, title, article.description);
   bullets(slide, items, M, 2.25, image ? 5.8 : CONTENT_W, 4.3, { size: 15, gap: 14 });
-  if (image) imageFrame(slide, image.file, 7.0, 2.25, 5.63, 4.0, image.spec.title);
+  if (image) imageFrame(slide, image.embed, 7.0, 2.25, 5.63, 4.0, image.spec.title);
   footer(slide, ctx.slideCount.value);
 }
 
@@ -307,20 +328,25 @@ function closingSlide(ctx: Ctx) {
   slide.addText(`Generated ${new Date().toISOString().slice(0, 10)}  ·  All screenshots are genuine captures from mahar.app`, { x: 0.8, y: 6.4, w: 11.7, h: 0.4, fontFace: "Aptos", fontSize: 12, color: LIGHTER, align: "center" });
 }
 
-function countMedia(kind: "screenshot" | "video"): number {
-  let count = 0;
-  for (const items of Object.values(mediaManifest)) {
-    for (const item of items) {
-      if (item.kind !== kind) continue;
-      const status = getMediaStatus(item.path);
-      if (kind === "screenshot" ? isUsableImage(status) : status.exists && status.readable) count += 1;
-    }
-  }
-  return count;
-}
+export const maxDuration = 60;
 
-export async function GET() {
+export async function GET(request: Request) {
   await connection();
+
+  // Resolve every screenshot up front: locally via fs, or over HTTP on
+  // serverless deploys where `public/` is not in the function bundle.
+  const origin = new URL(request.url).origin;
+  const screenshotPaths = [...new Set(
+    Object.values(mediaManifest).flat()
+      .filter((item) => item.kind === "screenshot")
+      .map((item) => item.path),
+  )];
+  const embeds: Embeds = new Map();
+  await Promise.all(screenshotPaths.map(async (urlPath) => {
+    const media = await resolveMedia(urlPath, origin);
+    embeds.set(urlPath, media ? await embedImage(media) : null);
+  }));
+  const shotCount = [...embeds.values()].filter(Boolean).length;
 
   const pptx = new PptxGenJS();
   pptx.layout = "LAYOUT_WIDE";
@@ -331,21 +357,21 @@ export async function GET() {
 
   const ctx: Ctx = { pptx, slideCount: { value: 0 } };
 
-  coverSlide(ctx);
+  coverSlide(ctx, shotCount);
   contentsSlide(ctx);
 
   /* Section: Getting Started */
   dividerSlide(ctx, "Getting Started", 1);
 
   const welcome = findArticle("welcome");
-  overviewSlide(ctx, welcome, screenshotsFor("welcome")[0]);
+  overviewSlide(ctx, welcome, screenshotsFor("welcome", embeds)[0]);
 
   const navigation = findArticle("website-navigation");
   overviewSlide(ctx, navigation);
 
   /* Download app — step-by-step per platform */
   const download = findArticle("download-app");
-  const downloadShots = screenshotsFor("download-app");
+  const downloadShots = screenshotsFor("download-app", embeds);
   const shot = (title: string) => downloadShots.find((entry) => entry.spec.title === title);
   const platformsShot = shot("Download options");
   overviewSlide(ctx, download, platformsShot);
@@ -361,9 +387,9 @@ export async function GET() {
   dividerSlide(ctx, "Mahar Movie", 2);
 
   const movie = findArticle("movie-overview");
-  overviewSlide(ctx, movie, screenshotsFor("movie-overview")[1] ?? screenshotsFor("movie-overview")[0]);
+  overviewSlide(ctx, movie, screenshotsFor("movie-overview", embeds)[1] ?? screenshotsFor("movie-overview", embeds)[0]);
 
-  const movieShots = screenshotsFor("movie-overview");
+  const movieShots = screenshotsFor("movie-overview", embeds);
   const releaseShot = movieShots.find((entry) => entry.spec.filename === "movie-release-grid.png");
   const detailShot = movieShots.find((entry) => entry.spec.filename === "series-detail-page.png");
   if (releaseShot) {
@@ -382,7 +408,7 @@ export async function GET() {
   }
 
   const exploring = findArticle("exploring-movies");
-  const exploreShots = screenshotsFor("exploring-movies");
+  const exploreShots = screenshotsFor("exploring-movies", embeds);
   const browseShot = exploreShots.find((entry) => entry.spec.filename === "release-card-grid.png");
   const playShot = exploreShots.find((entry) => entry.spec.filename === "movie-playback-screen.png");
   const browseSteps = sectionSteps(exploring, "browse-catalog");
@@ -399,9 +425,9 @@ export async function GET() {
   dividerSlide(ctx, "Mahar Music", 3);
 
   const music = findArticle("music-overview");
-  overviewSlide(ctx, music, screenshotsFor("music-overview")[0]);
+  overviewSlide(ctx, music, screenshotsFor("music-overview", embeds)[0]);
 
-  const musicShots = screenshotsFor("music-overview");
+  const musicShots = screenshotsFor("music-overview", embeds);
   const playlistShot = musicShots.find((entry) => entry.spec.filename === "music-playlist.png");
   const listenShot = musicShots.find((entry) => entry.spec.filename === "music-listen-buttons.png");
   if (playlistShot) {
@@ -430,7 +456,7 @@ export async function GET() {
   dividerSlide(ctx, "Mahar Live TV", 4);
 
   const liveTv = findArticle("live-tv");
-  const liveTvShots = screenshotsFor("live-tv");
+  const liveTvShots = screenshotsFor("live-tv", embeds);
   overviewSlide(ctx, liveTv, liveTvShots[0]);
   const scheduleShot = liveTvShots.find((entry) => entry.spec.filename === "live-tv-schedule.png");
   bulletsSlide(ctx, liveTv, "Today's schedule and watching", [
