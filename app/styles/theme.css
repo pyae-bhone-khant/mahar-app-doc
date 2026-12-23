@@ -1,5 +1,5 @@
 :root {
-  color-scheme: light;
+  color-scheme: dark;
 
   /* Verified Mahar brand values (see docs/architecture/design-system.md) */
   --mahar-primary: #1e40af;
@@ -124,6 +124,10 @@
   --mahar-export-error-bg: #fff5f5;
   --mahar-export-error-border: #e9aeb0;
   --mahar-export-error-text: #8b1d21;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
 }
 
 :root[data-theme="dark"] {

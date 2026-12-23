@@ -7,9 +7,9 @@ type ThemeMode = "light" | "dark" | "system";
 
 export default function ThemeToggle() {
   const [mode, setMode] = useState<ThemeMode>(() => {
-    if (typeof window === "undefined") return "light";
+    if (typeof window === "undefined") return "dark";
     const saved = localStorage.getItem("mahar-theme") as ThemeMode | null;
-    return saved === "light" || saved === "dark" || saved === "system" ? saved : "light";
+    return saved === "light" || saved === "dark" || saved === "system" ? saved : "dark";
   });
 
   useEffect(() => {
