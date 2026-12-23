@@ -1,69 +1,58 @@
-import Image from "next/image";
+import Link from "next/link";
+import { ArrowRight, Compass, Download, ExternalLink, Mail, Music2, Play, Tv } from "lucide-react";
+import DocsHeader from "./components/DocsHeader";
+import HomeSearch from "./components/HomeSearch";
 
 export default function Home() {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
+    <>
+      <DocsHeader />
+      <main className="home-page">
+        <section className="home-hero">
+          <span className="eyebrow">Mahar Documentation</span>
+          <h1>How can we help you?</h1>
+          <HomeSearch />
+        </section>
+
+        <section className="home-section">
+          <div className="section-heading"><div><span>Popular topics</span><h2>Explore Mahar</h2></div></div>
+          <div className="topic-grid">
+            <Link className="topic-card" href="/docs/movie-overview"><span className="topic-icon red"><Play size={22} /></span><div><h3>Mahar Movie</h3><p>Browse releases and open series pages with trailers.</p></div><ArrowRight size={18} /></Link>
+            <Link className="topic-card" href="/docs/music-overview"><span className="topic-icon rose"><Music2 size={22} /></span><div><h3>Mahar Music</h3><p>Explore trending songs and playlists.</p></div><ArrowRight size={18} /></Link>
+            <Link className="topic-card" href="/docs/live-tv"><span className="topic-icon blue"><Tv size={22} /></span><div><h3>Mahar Live TV</h3><p>Find the live channel and today&rsquo;s schedule.</p></div><ArrowRight size={18} /></Link>
+            <Link className="topic-card" href="/docs/website-navigation"><span className="topic-icon gray"><Compass size={22} /></span><div><h3>Website tour</h3><p>Learn every page and menu on mahar.app.</p></div><ArrowRight size={18} /></Link>
+          </div>
+        </section>
+
+        <section className="home-section getting-started">
+          <div className="section-heading"><div><span>Getting started</span><h2>Set up Mahar</h2></div><Link href="/docs/welcome">View all <ArrowRight size={16} /></Link></div>
+          <div className="guide-grid">
+            <Link href="/docs/website-navigation"><span>01</span><h3>Tour the website</h3><p>Learn the header, homepage sections, and footer.</p></Link>
+            <Link href="/docs/download-app"><span>02</span><h3>Get the app</h3><p>Official downloads for phone, tablet, and TV.</p></Link>
+            <Link href="/docs/exploring-movies"><span>03</span><h3>Browse movies</h3><p>Step-by-step guide to the catalog and series pages.</p></Link>
+          </div>
+        </section>
+
+        <section className="home-section faq-section">
+          <div className="section-heading"><div><span>Frequently asked questions</span><h2>Quick answers</h2></div></div>
+          <div className="faq-grid">
+            <details><summary>Do I need an account to browse mahar.app?</summary><p>No. The catalog, series pages, music, and live TV are all open to visitors without signing in.</p></details>
+            <details><summary>Where do I watch videos?</summary><p>The website is for browsing. Watch Now opens the official player, and full playback happens in the Mahar app.</p></details>
+            <details><summary>How do I contact Mahar support?</summary><p>Call 9711, 09422422001, or 09422422009, or email contact@mahar.com.</p></details>
+            <details><summary>Where is the full FAQ?</summary><p>The Help Center link in the header opens the official FAQ site at faq.maharmovie.com.</p></details>
+          </div>
+        </section>
+
+        <section className="support-banner">
+          <div><span className="topic-icon red"><Mail size={21} /></span><div><h2>Still need help?</h2><p>Contact Mahar support through an official channel.</p></div></div>
+          <Link href="/docs/contact-support">Contact support <ArrowRight size={16} /></Link>
+        </section>
+        <section className="home-export-link">
+          <div><span className="topic-icon red"><Download size={21} /></span><div><h2>Export the complete guide</h2><p>Download the Mahar User Guide as PDF or PowerPoint.</p></div></div>
+          <Link href="/docs/export">Open Export Center <ArrowRight size={16} /></Link>
+        </section>
       </main>
-    </div>
+      <footer className="home-footer no-print"><span>© 2026 Mahar Documentation</span><div><a href="https://www.mahar.app/privacy-policy/" target="_blank" rel="noreferrer">Privacy</a><a href="https://www.mahar.app/terms-conditions/" target="_blank" rel="noreferrer">Terms</a><a href="https://www.mahar.app/" target="_blank" rel="noreferrer">Mahar <ExternalLink size={13} /></a></div></footer>
+    </>
   );
 }
